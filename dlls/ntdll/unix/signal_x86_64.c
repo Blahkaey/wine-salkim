@@ -3084,6 +3084,7 @@ static void usr1_handler( int signal, siginfo_t *siginfo, void *_sigcontext )
 
     extern const void *__wine_syscall_dispatcher_save_end_ptr;
     extern const void *__wine_syscall_dispatcher_return_ptr;
+    extern const void *__wine_syscall_dispatcher_return_r15_restored_ptr;
     extern const void *__wine_syscall_dispatcher_return_end_ptr;
 
     if (!data->teb || data->system_thread)
@@ -3103,6 +3104,8 @@ static void usr1_handler( int signal, siginfo_t *siginfo, void *_sigcontext )
     {
         TRACE_(seh)( "rewinding syscall exit due to SIGUSR1 (rip=%#lx, rax=%#lx)\n",
                      (long)RIP_sig(sigcontext), (long)RAX_sig(sigcontext) );
+        if (RIP_sig(sigcontext) >= (ULONG_PTR)__wine_syscall_dispatcher_return_r15_restored_ptr)
+            frame->r15 = R15_sig(sigcontext);
         RAX_sig(sigcontext) = frame->retval;
         R13_sig(sigcontext) = (ULONG_PTR)NtCurrentTeb();
         RBP_sig(sigcontext) = (ULONG_PTR)&frame->rbp;
@@ -3827,6 +3830,7 @@ __ASM_GLOBAL_FUNC( __wine_syscall_dispatcher,
                    "3:\tfxrstor64 0x100(%rcx)\n"
                    "4:\tmovq 0x98(%rcx),%rbp\n\t"
                    "movq 0x68(%rcx),%r15\n\t"
+                   __ASM_LOCAL_LABEL("__wine_syscall_dispatcher_return_r15_restored") ":\n\t"
                    "movq 0x60(%rcx),%r14\n\t"
                    "movq 0x58(%rcx),%r13\n\t"
                    "movq 0x50(%rcx),%r12\n\t"
@@ -4081,6 +4085,8 @@ __ASM_GLOBAL_POINTER( __ASM_NAME("__wine_syscall_dispatcher_save_end_ptr"),
                       __ASM_LOCAL_LABEL("__wine_syscall_dispatcher_save_end") )
 __ASM_GLOBAL_POINTER( __ASM_NAME("__wine_syscall_dispatcher_return_ptr"),
                       __ASM_LOCAL_LABEL("__wine_syscall_dispatcher_return_restart") )
+__ASM_GLOBAL_POINTER( __ASM_NAME("__wine_syscall_dispatcher_return_r15_restored_ptr"),
+                      __ASM_LOCAL_LABEL("__wine_syscall_dispatcher_return_r15_restored") )
 __ASM_GLOBAL_POINTER( __ASM_NAME("__wine_syscall_dispatcher_return_end_ptr"),
                       __ASM_LOCAL_LABEL("__wine_syscall_dispatcher_return_end") )
 
